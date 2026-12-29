@@ -35,9 +35,12 @@ export function loadConfig(env = process.env) {
   return {
     port: intFromEnv(env.PORT, 3000),
     nodeEnv: env.NODE_ENV || 'development',
-    databasePath: env.DATABASE_PATH
-      ? path.resolve(env.DATABASE_PATH)
-      : path.join(rootDir, 'data', 'app.db'),
+    databasePath:
+      env.DATABASE_PATH === ':memory:'
+        ? ':memory:'
+        : env.DATABASE_PATH
+          ? path.resolve(env.DATABASE_PATH)
+          : path.join(rootDir, 'data', 'app.db'),
     punkApiBaseUrl: (env.PUNK_API_BASE_URL || 'https://punkapi.dev/api/v3').replace(/\/$/, ''),
     punkTimeoutMs: intFromEnv(env.PUNK_TIMEOUT_MS, 8000),
     cacheTtlMs: Math.max(cacheTtlSeconds, 1) * 1000,

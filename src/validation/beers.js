@@ -26,7 +26,17 @@ export function parseBeerId(raw) {
       [{ field: 'id', message: 'Must be a positive integer' }],
     );
   }
-  return Number.parseInt(raw, 10);
+
+  const id = Number(raw);
+  if (!Number.isSafeInteger(id)) {
+    throw new AppError(
+      400,
+      ErrorCodes.VALIDATION_ERROR,
+      'Beer id must be a positive integer',
+      [{ field: 'id', message: 'Must be a positive integer' }],
+    );
+  }
+  return id;
 }
 
 /**

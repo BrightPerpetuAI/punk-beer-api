@@ -34,7 +34,7 @@ function createResponse() {
 }
 
 /**
- * @param {Record<string, string | undefined>} headers
+ * @param {Record<string, string | string[] | undefined>} headers
  * @param {Partial<import('express').Request>} [overrides]
  */
 function createRequest(headers = {}, overrides = {}) {
@@ -109,14 +109,51 @@ describe('Task 3 auth and request-logging middleware', () => {
     });
   });
 
+  it('accepts a valid email with leading and trailing spaces and trims req.userEmail', () => {
+    const req = createRequest({ 'x-user': '  max@example.com  ' });
+    const res = createResponse();
+    const next = sinon.stub();
+
+    middleware(req, res, next);
+
+    expect(next.calledOnce).to.equal(true);
+    expect(req.userEmail).to.equal('max@example.com');
+  });
+
+  it('accepts an uppercase email and a unicode/IDN email', () => {
+    for (const value of ['MAX@EXAMPLE.COM', '用户@例子.公司']) {
+      const req = createRequest({ 'x-user': value });
+      const res = createResponse();
+      const next = sinon.stub();
+      middleware(req, res, next);
+      expect(next.calledOnce, value).to.equal(true);
+    }
+  });
+
+  it('treats the header name as case-insensitive', () => {
+    const req = createRequest({ 'X-User': 'max@example.com' });
+    const res = createResponse();
+    const next = sinon.stub();
+
+    middleware(req, res, next);
+
+    expect(next.calledOnce).to.equal(true);
+  });
+
   const invalidEmails = [
     ['no-at-sign.example.com', 'missing @'],
     ['max@localhost', 'domain without a period'],
     ['max@example.', 'trailing dot'],
+    ['max@.example.com', 'dot at start of domain'],
+    ['max@example..com', 'consecutive dots'],
     ['@example.com', 'missing local part'],
+    ['max@', 'no domain'],
     ['max@@example.com', 'multiple @'],
     ['max example@mail.com', 'whitespace'],
     ['', 'empty string'],
+    ['   ', 'whitespace-only'],
+    ['x'.repeat(5000), 'very long value'],
+    [['max@example.com', 'other@example.com'], 'array / repeated header value'],
   ];
 
   for (const [value, label] of invalidEmails) {
@@ -205,6 +242,34 @@ describe('Task 3 auth and request-logging middleware', () => {
     res.statusCode = 200;
     expect(() => res.emit('finish')).to.not.throw();
     expect(logger.error.calledOnce).to.equal(true);
+  });
+
+  it('does not log until the response finish event fires', () => {
+    const req = createRequest({ 'x-user': 'max@example.com' });
+    const res = createResponse();
+    const next = sinon.stub();
+
+    middleware(req, res, next);
+    expect(insertRequestLog.called).to.equal(false);
+
+    res.statusCode = 204;
+    clock.tick(10);
+    res.emit('finish');
+
+    expect(insertRequestLog.calledOnce).to.equal(true);
+    expect(insertRequestLog.firstCall.args[0].statusCode).to.equal(204);
+    expect(insertRequestLog.firstCall.args[0].responseTimeMs).to.equal(10);
+  });
+
+  it('logs the raw x-user value even when it has surrounding spaces', () => {
+    const req = createRequest({ 'x-user': '  max@example.com  ' });
+    const res = createResponse();
+
+    middleware(req, res, sinon.stub());
+    res.statusCode = 200;
+    res.emit('finish');
+
+    expect(insertRequestLog.firstCall.args[0].userEmail).to.equal('  max@example.com  ');
   });
 
   it('does not crash a 401 response when logging fails', () => {

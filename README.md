@@ -252,9 +252,17 @@ client/                 Vue 3 + Vite + PrimeVue 4 UI
 
 ```bash
 npm test
+npm run coverage
 ```
 
 `npm test` runs mocha + chai + sinon (and supertest for HTTP). It stubs Punk and uses an in-memory SQLite database, so it passes offline.
+
+The suite is split into:
+
+- `test/unit/` — middleware, validation, cache, Punk client, SQLite store, config, and error handling
+- `test/integration/` — HTTP endpoints, auth/logging, search pagination, ratings persistence, and process startup
+
+`npm run coverage` runs the same suite under [c8](https://www.npmjs.com/package/c8) and prints a coverage summary for `src/`.
 
 Lint:
 

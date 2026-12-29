@@ -27,15 +27,34 @@ export function sampleBeer(overrides = {}) {
  * @param {object} [options.store]
  * @param {object} [options.cache]
  */
+export function jsonResponse(status, body) {
+  return {
+    status,
+    async text() {
+      return typeof body === 'string' ? body : JSON.stringify(body);
+    },
+  };
+}
+
+/**
+ * @param {object} [options]
+ * @param {object} [options.punkClient]
+ * @param {object} [options.store]
+ * @param {object} [options.cache]
+ * @param {number} [options.cacheTtlMs]
+ * @param {object} [options.config]
+ */
 export function createTestContext(options = {}) {
-  const config = loadConfig({
-    NODE_ENV: 'test',
-    DATABASE_PATH: ':memory:',
-    CACHE_TTL_SECONDS: '600',
-    SERVE_CLIENT: 'false',
-  });
+  const config =
+    options.config ??
+    loadConfig({
+      NODE_ENV: 'test',
+      DATABASE_PATH: ':memory:',
+      CACHE_TTL_SECONDS: '600',
+      SERVE_CLIENT: 'false',
+    });
   const store = options.store ?? createStore(':memory:');
-  const cache = options.cache ?? createCache({ ttlMs: config.cacheTtlMs });
+  const cache = options.cache ?? createCache({ ttlMs: options.cacheTtlMs ?? config.cacheTtlMs });
   const punkClient = options.punkClient ?? {
     searchAllBeers: async () => [],
     getBeerById: async () => null,
