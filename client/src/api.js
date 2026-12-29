@@ -12,16 +12,27 @@ export async function apiRequest(path, { method = 'GET', body, user }) {
     headers['Content-Type'] = 'application/json';
   }
 
-  const response = await fetch(path, {
-    method,
-    headers,
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-  });
+  let response;
+  try {
+    response = await fetch(path, {
+      method,
+      headers,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    const error = new Error('Could not reach the beer API. Check that the server is running and try again.');
+    error.status = 0;
+    throw error;
+  }
 
   const payload = await response.json().catch(() => null);
 
   if (!response.ok) {
-    const error = new Error(payload?.error?.message || `Request failed (${response.status})`);
+    const fallback =
+      response.status >= 500
+        ? 'The beer service is unavailable right now. Please try again in a moment.'
+        : `Request failed (${response.status})`;
+    const error = new Error(payload?.error?.message || fallback);
     error.status = response.status;
     error.body = payload;
     throw error;

@@ -29,7 +29,13 @@ const comments = ref('');
 const submitError = ref('');
 const submitting = ref(false);
 
+const VISIBLE_RATINGS = 20;
 const signedIn = computed(() => isValidUserEmail(email.value));
+const visibleRatings = computed(() => {
+  const ratings = ratingsPayload.value?.ratings || [];
+  const latest = ratings.length > VISIBLE_RATINGS ? ratings.slice(-VISIBLE_RATINGS) : ratings;
+  return [...latest].reverse();
+});
 
 onMounted(() => {
   const saved = localStorage.getItem(STORAGE_KEY) || '';
@@ -52,7 +58,6 @@ function saveEmail() {
 
 async function searchBeers() {
   searchError.value = '';
-  result.value = null;
 
   if (!signedIn.value) {
     searchError.value = 'Save a valid x-user email before searching.';
@@ -70,6 +75,7 @@ async function searchBeers() {
     });
   } catch (error) {
     searchError.value = formatApiError(error);
+    result.value = null;
   } finally {
     searching.value = false;
   }
@@ -151,7 +157,7 @@ async function submitRating() {
       <Button label="Save email" @click="saveEmail" />
     </section>
     <p v-if="emailError" class="error-text">{{ emailError }}</p>
-    <Message v-else-if="signedIn" severity="success" :closable="false" style="margin-top: 0.75rem">
+    <Message v-if="signedIn" severity="success" :closable="false" style="margin-top: 0.75rem">
       Signed in as {{ email }}
     </Message>
 
@@ -168,8 +174,9 @@ async function submitRating() {
       <Button label="Search" :loading="searching" @click="searchBeers" />
     </section>
     <p v-if="searchError" class="error-text">{{ searchError }}</p>
+    <p v-if="searching" class="results-meta">Searching…</p>
 
-    <p v-if="result" class="results-meta">
+    <p v-if="result && !searching" class="results-meta">
       {{ result.count }} beer{{ result.count === 1 ? '' : 's' }} matching “{{ result.query }}”
     </p>
     <p v-else-if="!searching && !searchError" class="empty">Search for a beer name to get started.</p>
@@ -213,8 +220,26 @@ async function submitRating() {
               · average {{ ratingsPayload.average }}
             </span>
           </p>
-          <ul v-if="ratingsPayload.ratings.length" class="ratings-list">
-            <li v-for="item in ratingsPayload.ratings" :key="item.id">
+
+          <form class="rating-form" @submit.prevent="submitRating">
+            <div class="field">
+              <label for="beer-rating">Your rating</label>
+              <Rating id="beer-rating" v-model="ratingValue" :cancel="false" />
+            </div>
+            <div class="field" style="flex-basis: 100%">
+              <label for="comments">Comments (optional)</label>
+              <Textarea id="comments" v-model="comments" rows="3" auto-resize maxlength="1000" />
+              <span class="hint">{{ comments.length }} / 1000</span>
+            </div>
+            <p v-if="submitError" class="error-text" style="flex-basis: 100%">{{ submitError }}</p>
+            <Button type="submit" label="Submit rating" :loading="submitting" :disabled="ratingsLoading" />
+          </form>
+
+          <p v-if="ratingsPayload.count > visibleRatings.length" class="hint">
+            Showing the latest {{ visibleRatings.length }} of {{ ratingsPayload.count }} ratings, newest first.
+          </p>
+          <ul v-if="visibleRatings.length" class="ratings-list">
+            <li v-for="item in visibleRatings" :key="item.id">
               <strong>{{ item.rating }} / 5</strong>
               · {{ item.user_email }}
               <div v-if="item.comments">{{ item.comments }}</div>
@@ -222,19 +247,6 @@ async function submitRating() {
           </ul>
           <p v-else class="empty">No ratings yet. Be the first.</p>
         </template>
-
-        <form class="rating-form" @submit.prevent="submitRating">
-          <div class="field">
-            <label>Your rating</label>
-            <Rating v-model="ratingValue" :cancel="false" />
-          </div>
-          <div class="field" style="flex-basis: 100%">
-            <label for="comments">Comments (optional)</label>
-            <Textarea id="comments" v-model="comments" rows="3" auto-resize />
-          </div>
-          <p v-if="submitError" class="error-text" style="flex-basis: 100%">{{ submitError }}</p>
-          <Button type="submit" label="Submit rating" :loading="submitting" />
-        </form>
       </div>
     </Dialog>
   </div>

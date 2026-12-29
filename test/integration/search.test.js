@@ -220,6 +220,21 @@ describe('GET /api/beers with a stubbed Punk HTTP client', () => {
     expect(first.body.error.code).to.equal('SERVICE_UNAVAILABLE');
   });
 
+  it('maps a Punk regex failure to 400 with a clear message', async () => {
+    const fetchImpl = sinon.stub().resolves(
+      jsonResponse(500, {
+        error: 'Internal Server Error',
+        message: 'bad escape (end of pattern) at position 6',
+      }),
+    );
+    const { app } = appWithFetch(fetchImpl);
+
+    const res = await request(app).get('/api/beers').query({ name: '\\' }).set('x-user', VALID_USER);
+    expect(res.status).to.equal(400);
+    expect(res.body.error.code).to.equal('VALIDATION_ERROR');
+    expect(res.body.error.message).to.match(/cannot process/);
+  });
+
   it('maps a network error to 503', async () => {
     const fetchImpl = sinon.stub().rejects(new Error('ECONNRESET'));
     const { app } = appWithFetch(fetchImpl);

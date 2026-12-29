@@ -78,6 +78,20 @@ describe('PunkClient', () => {
     expect(await client.getBeerById(12)).to.equal(null);
   });
 
+  it('maps a Punk regex failure on search to 400', async () => {
+    const fetchImpl = sinon.stub().resolves(
+      jsonResponse(500, { error: 'Internal Server Error', message: 'bad escape (end of pattern) at position 6' }),
+    );
+    try {
+      await clientWith(fetchImpl).listBeers({ page: 1, beerName: '\\' });
+      expect.fail('expected listBeers to throw');
+    } catch (error) {
+      expect(error.status).to.equal(400);
+      expect(error.code).to.equal('VALIDATION_ERROR');
+      expect(error.message).to.match(/cannot process/);
+    }
+  });
+
   it('maps Punk 5xx responses to 502', async () => {
     const fetchImpl = sinon.stub().resolves(jsonResponse(503, { error: 'down' }));
     try {

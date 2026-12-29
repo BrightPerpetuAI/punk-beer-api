@@ -99,7 +99,7 @@ Search beers by name. The server walks every Punk page (`page` starting at 1, `p
 | Status | When |
 | --- | --- |
 | 200 | Search succeeded (including zero matches) |
-| 400 | `name` missing or blank |
+| 400 | `name` missing or blank, or the term uses characters Punk cannot process |
 | 401 | Missing/invalid `x-user` |
 | 502 | Punk returned an unexpected/5xx response |
 | 503 | Punk timed out or was unreachable |
@@ -216,7 +216,7 @@ curl -sS -H 'x-user: max@example.com' \
 
 ## Design decisions
 
-**Why `node:sqlite`.** The brief asked for an embedded store. Node 22 ships SQLite, so ratings and request logs survive process restarts without a native addon or a separate database server. The file path is configurable; tests use `:memory:`.
+**Why `node:sqlite`.** The brief asked for an embedded store. Node 22 ships SQLite, so ratings and request logs survive process restarts without a native addon or a separate database server. The file path is configurable; tests use `:memory:`. File databases use WAL and a 5s busy timeout so concurrent rating writes wait instead of failing with `SQLITE_BUSY`.
 
 **Why merge every Punk page.** Punk v3 requires `page` and caps `per_page` at 80. The public search endpoint is meant to return *all* matches for a name, so the server hides pagination and concatenates pages until a short page arrives.
 
@@ -226,7 +226,7 @@ curl -sS -H 'x-user: max@example.com' \
 
 **Validation rules.** Search names are trimmed and must be non-empty. Beer ids must match `^[1-9]\d*$`. Ratings must be JSON integers in 1..5. Comments are optional strings up to 1000 characters. Extra body fields are rejected so clients notice typos.
 
-**Punk outages vs missing beers.** Punk uses 422 for ids outside 1..415. Those become 404. Timeouts become 503; Punk 5xx becomes 502. A missing beer is never used as a stand-in for an upstream failure.
+**Punk outages vs missing beers.** Punk uses 422 for ids outside 1..415. Those become 404. Timeouts become 503; Punk 5xx becomes 502. A missing beer is never used as a stand-in for an upstream failure. Punk treats `beer_name` as a regular expression, so a few searches such as `\` come back as Punk 500s; those regex failures are mapped to 400 with a message the UI can show.
 
 **Auth is intentionally minimal.** The brief only requires `@` and a domain period. The implementation also rejects whitespace and a leading/trailing domain dot.
 
@@ -264,6 +264,13 @@ The suite is split into:
 
 `npm run coverage` runs the same suite under [c8](https://www.npmjs.com/package/c8) and prints a coverage summary for `src/`.
 
+Local load testing against a running server is documented in `scripts/LOAD_TEST.md`:
+
+```bash
+npm start
+node scripts/load-test.js
+```
+
 Lint:
 
 ```bash
@@ -276,4 +283,6 @@ npm run lint
 - Add rate limiting per `x-user`.
 - Return a dedicated `GET /api/beers/:id` resource.
 - Add OpenAPI for this API, not only Punk’s.
-- Paginate ratings if a beer accumulates a large history.
+- Paginate ratings on the API if a beer accumulates a large history. The client currently shows the latest 20.
+- Add request-log retention. Every `/api` call, including 401s, is stored forever.
+- Escape or reject Punk regex metacharacters before they reach `beer_name`, so `.` is a literal dot.

@@ -115,6 +115,15 @@ export class PunkClient {
     const { status, body } = await this.request(url);
 
     if (status >= 500) {
+      const punkMessage =
+        body && typeof body === 'object' && typeof body.message === 'string' ? body.message : '';
+      if (/bad escape|unterminated|missing \)|unbalanced|multiple repeat/i.test(punkMessage)) {
+        throw new PunkClientError(
+          400,
+          ErrorCodes.VALIDATION_ERROR,
+          'That search contains characters the beer catalog cannot process. Try letters, numbers, or spaces.',
+        );
+      }
       throw new PunkClientError(502, ErrorCodes.BAD_GATEWAY, 'Punk API returned an error');
     }
     if (status !== 200 || !Array.isArray(body)) {

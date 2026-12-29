@@ -21,6 +21,8 @@ describe('SqliteStore', () => {
 
     const second = createStore(dbPath);
     expect(second.listRatings(1)).to.have.length(1);
+    expect(second.db.prepare('PRAGMA journal_mode').get().journal_mode).to.equal('wal');
+    expect(second.db.prepare('PRAGMA busy_timeout').get().timeout).to.equal(5000);
     second.close();
     fs.rmSync(dir, { recursive: true, force: true });
   });
@@ -43,6 +45,7 @@ describe('SqliteStore', () => {
     });
     expect(store.listRatings(7)).to.deep.equal([created]);
     expect(store.listRatings(8)).to.deep.equal([]);
+    expect(store.db.prepare('PRAGMA busy_timeout').get().timeout).to.equal(5000);
 
     store.insertRequestLog({
       timestamp: '2026-12-29T03:00:00.000Z',

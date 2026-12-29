@@ -67,6 +67,10 @@ export class SqliteStore {
 
     this.db = new DatabaseSync(databasePath);
     this.db.exec('PRAGMA foreign_keys = ON');
+    this.db.exec('PRAGMA busy_timeout = 5000');
+    if (databasePath !== ':memory:') {
+      this.db.exec('PRAGMA journal_mode = WAL');
+    }
     this.db.exec(SCHEMA);
 
     this.insertRatingStmt = this.db.prepare(`

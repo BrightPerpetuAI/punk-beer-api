@@ -114,7 +114,7 @@ textarea {
 }
 
 .beer-card p {
-  margin: 0;
+  margin: 0 0 0.55rem;
   color: #3f3830;
   line-height: 1.45;
 }
@@ -154,9 +154,44 @@ textarea {
   list-style: none;
 }
 
+.ratings-list li,
+.dialog-body,
+.beer-card p {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
 .ratings-list li {
   border-top: 1px solid var(--line);
   padding-top: 0.6rem;
+}
+
+.hint {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.p-button {
+  background: #9a3412 !important;
+  border-color: #9a3412 !important;
+  color: #fff !important;
+}
+
+.p-button-text,
+.p-button.p-button-text {
+  background: transparent !important;
+  border-color: transparent !important;
+  color: #9a3412 !important;
+}
+
+input:focus,
+textarea:focus,
+.p-inputtext:focus,
+.p-textarea:focus,
+.p-button:focus-visible,
+.p-rating-option:focus-visible {
+  outline: 3px solid #9a3412 !important;
+  outline-offset: 2px;
 }
 
 .error-text {

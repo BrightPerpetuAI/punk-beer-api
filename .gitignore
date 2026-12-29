@@ -18,6 +18,7 @@ data/*
 # Build output
 client/dist/
 coverage/
+scripts/load-test-results.json
 
 # Logs and OS
 npm-debug.log*
