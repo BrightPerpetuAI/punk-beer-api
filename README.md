@@ -66,7 +66,7 @@ If `client/dist` exists, Express also serves the built SPA.
 
 ## API reference
 
-All `/api` routes require an `x-user` header whose value is an email: it must contain `@` and a period in the domain (for example `lucien@example.com`). Missing or invalid values return **401**.
+All `/api` routes require an `x-user` header whose value is an email: it must contain `@` and a period in the domain (for example `max@example.com`). Missing or invalid values return **401**.
 
 Errors share one JSON shape:
 
@@ -107,7 +107,7 @@ Search beers by name. The server walks every Punk page (`page` starting at 1, `p
 Successful responses include `X-Cache: HIT` or `X-Cache: MISS`. Each beer contains only `id`, `name`, `description`, `first_brewed`, and `food_pairing`.
 
 ```bash
-curl -sS -H 'x-user: lucien@example.com' \
+curl -sS -H 'x-user: max@example.com' \
   'http://localhost:3000/api/beers?name=ipa'
 ```
 
@@ -166,14 +166,14 @@ Body:
   "beer_id": 12,
   "rating": 5,
   "comments": "Brilliantly hoppy",
-  "user_email": "lucien@example.com",
+  "user_email": "max@example.com",
   "created_at": "2026-12-29T03:00:00.000Z"
 }
 ```
 
 ```bash
 curl -sS -X POST 'http://localhost:3000/api/beers/12/ratings' \
-  -H 'x-user: lucien@example.com' \
+  -H 'x-user: max@example.com' \
   -H 'Content-Type: application/json' \
   -d '{"rating":5,"comments":"Brilliantly hoppy"}'
 ```
@@ -183,7 +183,7 @@ curl -sS -X POST 'http://localhost:3000/api/beers/12/ratings' \
 Returns every stored rating for a beer, plus `count` and `average` (rounded to 2 decimal places, or `null` when there are no ratings). The beer id is validated the same way as POST.
 
 ```bash
-curl -sS -H 'x-user: lucien@example.com' \
+curl -sS -H 'x-user: max@example.com' \
   'http://localhost:3000/api/beers/12/ratings'
 ```
 
@@ -200,7 +200,7 @@ curl -sS -H 'x-user: lucien@example.com' \
       "beer_id": 12,
       "rating": 5,
       "comments": "Brilliantly hoppy",
-      "user_email": "lucien@example.com",
+      "user_email": "max@example.com",
       "created_at": "2026-12-29T03:00:00.000Z"
     }
   ]

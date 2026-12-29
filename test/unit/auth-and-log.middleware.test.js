@@ -80,14 +80,14 @@ describe('Task 3 auth and request-logging middleware', () => {
   });
 
   it('calls next() when x-user is a valid email', () => {
-    const req = createRequest({ 'x-user': 'lucien@example.com', 'user-agent': 'mocha' });
+    const req = createRequest({ 'x-user': 'max@example.com', 'user-agent': 'mocha' });
     const res = createResponse();
     const next = sinon.stub();
 
     middleware(req, res, next);
 
     expect(next.calledOnce).to.equal(true);
-    expect(req.userEmail).to.equal('lucien@example.com');
+    expect(req.userEmail).to.equal('max@example.com');
     expect(res.body).to.equal(undefined);
   });
 
@@ -111,11 +111,11 @@ describe('Task 3 auth and request-logging middleware', () => {
 
   const invalidEmails = [
     ['no-at-sign.example.com', 'missing @'],
-    ['lucien@localhost', 'domain without a period'],
-    ['lucien@example.', 'trailing dot'],
+    ['max@localhost', 'domain without a period'],
+    ['max@example.', 'trailing dot'],
     ['@example.com', 'missing local part'],
-    ['lucien@@example.com', 'multiple @'],
-    ['lucien example@mail.com', 'whitespace'],
+    ['max@@example.com', 'multiple @'],
+    ['max example@mail.com', 'whitespace'],
     ['', 'empty string'],
   ];
 
@@ -135,7 +135,7 @@ describe('Task 3 auth and request-logging middleware', () => {
 
   it('logs request details after a successful request finishes', () => {
     const req = createRequest({
-      'x-user': 'lucien@example.com',
+      'x-user': 'max@example.com',
       'user-agent': 'Supertest',
     });
     const res = createResponse();
@@ -149,7 +149,7 @@ describe('Task 3 auth and request-logging middleware', () => {
     expect(insertRequestLog.calledOnce).to.equal(true);
     expect(insertRequestLog.firstCall.args[0]).to.deep.include({
       timestamp: '2026-12-29T03:00:00.000Z',
-      userEmail: 'lucien@example.com',
+      userEmail: 'max@example.com',
       method: 'GET',
       path: '/api/beers',
       url: '/api/beers?name=ipa',
@@ -195,7 +195,7 @@ describe('Task 3 auth and request-logging middleware', () => {
       logger,
     });
 
-    const req = createRequest({ 'x-user': 'lucien@example.com' });
+    const req = createRequest({ 'x-user': 'max@example.com' });
     const res = createResponse();
     const next = sinon.stub();
 

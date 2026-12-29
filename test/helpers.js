@@ -4,7 +4,7 @@ import { createStore } from '../src/db/store.js';
 import { BeerService } from '../src/services/beer-service.js';
 import { createCache } from '../src/services/cache.js';
 
-export const VALID_USER = 'lucien@example.com';
+export const VALID_USER = 'max@example.com';
 
 /**
  * @param {Partial<{ id: number, name: string, description: string, first_brewed: string, food_pairing: string[] }>} [overrides]
