@@ -23,6 +23,10 @@ function intFromEnv(value, fallback) {
  * @property {number} cacheTtlMs
  * @property {boolean} serveClient
  * @property {string} clientDistPath
+ * @property {number} logRetentionDays
+ * @property {number} logCleanupIntervalMs
+ * @property {number} rateLimitWindowMs
+ * @property {number} rateLimitMax
  */
 
 /**
@@ -46,7 +50,29 @@ export function loadConfig(env = process.env) {
     cacheTtlMs: Math.max(cacheTtlSeconds, 1) * 1000,
     serveClient: env.SERVE_CLIENT !== 'false',
     clientDistPath: path.join(rootDir, 'client', 'dist'),
+    logRetentionDays: nonNegativeInt(env.LOG_RETENTION_DAYS, 30),
+    logCleanupIntervalMs: positiveInt(env.LOG_CLEANUP_INTERVAL_MS, 3_600_000),
+    rateLimitWindowMs: positiveInt(env.RATE_LIMIT_WINDOW_MS, 60_000),
+    rateLimitMax: nonNegativeInt(env.RATE_LIMIT_MAX, 60),
   };
+}
+
+/**
+ * @param {string | undefined} value
+ * @param {number} fallback
+ */
+function nonNegativeInt(value, fallback) {
+  const parsed = intFromEnv(value, fallback);
+  return parsed >= 0 ? parsed : fallback;
+}
+
+/**
+ * @param {string | undefined} value
+ * @param {number} fallback
+ */
+function positiveInt(value, fallback) {
+  const parsed = intFromEnv(value, fallback);
+  return parsed > 0 ? parsed : fallback;
 }
 
 export { rootDir };

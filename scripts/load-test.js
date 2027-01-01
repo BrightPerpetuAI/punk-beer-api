@@ -120,6 +120,11 @@ async function main() {
     throw new Error(`API is not healthy at ${BASE_URL}`);
   }
 
+  const probe = await json('/api/beers?name=ipa', { headers: { 'x-user': USER } });
+  if (probe.status === 429) {
+    throw new Error('API rate limit is enabled; restart with RATE_LIMIT_MAX=0 before load testing');
+  }
+
   const pid = apiPid();
   const before = {
     memory_rss_mb: rssMb(pid),

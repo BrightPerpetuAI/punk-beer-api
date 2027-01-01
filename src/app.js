@@ -9,6 +9,8 @@ import {
   notFoundHandler,
 } from './middleware/error-handler.js';
 import { createAuthAndLogMiddleware } from './middleware/auth-and-log.js';
+import { createRateLimiter } from './middleware/rate-limit.js';
+import { createLogRetention } from './services/log-retention.js';
 import { createBeersRouter } from './routes/beers.js';
 import { createHealthRouter } from './routes/health.js';
 import { BeerService } from './services/beer-service.js';
@@ -26,6 +28,9 @@ import { createPunkClient } from './services/punk-client.js';
  * @param {ReturnType<typeof createPunkClient>} [deps.punkClient]
  * @param {BeerService} [deps.beerService]
  * @param {{ error: Function }} [deps.logger]
+ * @param {ReturnType<typeof createRateLimiter>} [deps.rateLimiter]
+ * @param {ReturnType<typeof createLogRetention>} [deps.logRetention]
+ * @param {boolean} [deps.startBackgroundJobs]
  */
 export function createApp(deps = {}) {
   const config = deps.config ?? loadConfig();
@@ -34,6 +39,20 @@ export function createApp(deps = {}) {
   const punkClient = deps.punkClient ?? createPunkClient(config);
   const beerService = deps.beerService ?? new BeerService({ punkClient, cache });
   const logger = deps.logger ?? console;
+  const rateLimiter =
+    deps.rateLimiter ??
+    createRateLimiter({
+      windowMs: config.rateLimitWindowMs,
+      max: config.rateLimitMax,
+    });
+  const logRetention =
+    deps.logRetention ??
+    createLogRetention({
+      store,
+      retentionDays: config.logRetentionDays,
+      intervalMs: config.logCleanupIntervalMs,
+      logger,
+    });
 
   const app = express();
   app.disable('x-powered-by');
@@ -41,10 +60,22 @@ export function createApp(deps = {}) {
   app.locals.store = store;
   app.locals.cache = cache;
   app.locals.config = config;
+  app.locals.rateLimiter = rateLimiter;
+  app.locals.logRetention = logRetention;
+  app.locals.stopBackgroundJobs = () => {
+    rateLimiter.stopCleanup();
+    logRetention.stop();
+  };
+
+  if (deps.startBackgroundJobs) {
+    logRetention.start();
+    rateLimiter.startCleanup();
+  }
 
   app.use(createHealthRouter());
 
   app.use('/api', createAuthAndLogMiddleware({ store, logger }));
+  app.use('/api', rateLimiter.middleware);
   app.use(express.json({ limit: '32kb' }));
   app.use(jsonErrorHandler);
 

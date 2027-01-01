@@ -1,4 +1,5 @@
 import { AppError, ErrorCodes } from '../errors.js';
+import { literalPunkNameMatch, needsLiteralPunkSearch } from './punk-name-match.js';
 
 export const PUNK_PER_PAGE = 80;
 
@@ -115,15 +116,6 @@ export class PunkClient {
     const { status, body } = await this.request(url);
 
     if (status >= 500) {
-      const punkMessage =
-        body && typeof body === 'object' && typeof body.message === 'string' ? body.message : '';
-      if (/bad escape|unterminated|missing \)|unbalanced|multiple repeat/i.test(punkMessage)) {
-        throw new PunkClientError(
-          400,
-          ErrorCodes.VALIDATION_ERROR,
-          'That search contains characters the beer catalog cannot process. Try letters, numbers, or spaces.',
-        );
-      }
       throw new PunkClientError(502, ErrorCodes.BAD_GATEWAY, 'Punk API returned an error');
     }
     if (status !== 200 || !Array.isArray(body)) {
@@ -140,6 +132,23 @@ export class PunkClient {
    * @returns {Promise<PunkBeer[]>}
    */
   async searchAllBeers(beerName) {
+    // Punk interpolates each beer_name character into a regex and ignores
+    // backslash escapes, so metacharacter searches are filtered locally.
+    if (needsLiteralPunkSearch(beerName)) {
+      const catalog = await this.listAllBeers();
+      return catalog.filter((beer) => literalPunkNameMatch(beer.name, beerName));
+    }
+
+    return this.listAllBeers(beerName);
+  }
+
+  /**
+   * Walk every Punk page. Omit beerName to read the full catalog.
+   *
+   * @param {string} [beerName]
+   * @returns {Promise<PunkBeer[]>}
+   */
+  async listAllBeers(beerName) {
     /** @type {PunkBeer[]} */
     const beers = [];
     let page = 1;

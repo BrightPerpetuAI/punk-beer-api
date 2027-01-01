@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS ratings (
 );
 
 CREATE INDEX IF NOT EXISTS idx_ratings_beer_id ON ratings (beer_id);
+CREATE INDEX IF NOT EXISTS idx_ratings_beer_created_id ON ratings (beer_id, created_at, id);
 
 CREATE TABLE IF NOT EXISTS request_logs (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -27,6 +28,8 @@ CREATE TABLE IF NOT EXISTS request_logs (
   ip TEXT,
   user_agent TEXT
 );
+
+CREATE INDEX IF NOT EXISTS idx_request_logs_timestamp ON request_logs (timestamp);
 `;
 
 /**
@@ -83,6 +86,22 @@ export class SqliteStore {
       WHERE beer_id = ?
       ORDER BY id ASC
     `);
+    this.listRatingsPageStmt = this.db.prepare(`
+      SELECT id, beer_id, rating, comments, user_email, created_at
+      FROM ratings
+      WHERE beer_id = ?
+      ORDER BY created_at DESC, id DESC
+      LIMIT ? OFFSET ?
+    `);
+    this.ratingStatsStmt = this.db.prepare(`
+      SELECT COUNT(*) AS count, AVG(rating) AS average
+      FROM ratings
+      WHERE beer_id = ?
+    `);
+    this.deleteLogsBeforeStmt = this.db.prepare(`
+      DELETE FROM request_logs
+      WHERE timestamp < ?
+    `);
     this.insertLogStmt = this.db.prepare(`
       INSERT INTO request_logs (
         timestamp, user_email, method, path, url, query,
@@ -125,14 +144,41 @@ export class SqliteStore {
    * @returns {RatingRecord[]}
    */
   listRatings(beerId) {
-    return this.listRatingsStmt.all(beerId).map((row) => ({
-      id: Number(row.id),
-      beer_id: Number(row.beer_id),
-      rating: Number(row.rating),
-      comments: row.comments ?? null,
-      user_email: String(row.user_email),
-      created_at: String(row.created_at),
-    }));
+    return this.listRatingsStmt.all(beerId).map((row) => mapRating(row));
+  }
+
+  /**
+   * @param {number} beerId
+   * @param {{ limit: number, offset: number }} page
+   * @returns {RatingRecord[]}
+   */
+  listRatingsPage(beerId, { limit, offset }) {
+    return this.listRatingsPageStmt.all(beerId, limit, offset).map((row) => mapRating(row));
+  }
+
+  /**
+   * Count and average cover every rating for the beer, not one page.
+   *
+   * @param {number} beerId
+   * @returns {{ count: number, average: number | null }}
+   */
+  getRatingStats(beerId) {
+    const row = this.ratingStatsStmt.get(beerId);
+    const count = Number(row?.count ?? 0);
+    if (count === 0) return { count: 0, average: null };
+    return {
+      count,
+      average: Math.round(Number(row.average) * 100) / 100,
+    };
+  }
+
+  /**
+   * @param {string} cutoffIso Delete rows with timestamp strictly older than this.
+   * @returns {number}
+   */
+  deleteRequestLogsBefore(cutoffIso) {
+    const result = this.deleteLogsBeforeStmt.run(cutoffIso);
+    return Number(result.changes ?? 0);
   }
 
   /**
@@ -182,6 +228,21 @@ export class SqliteStore {
   close() {
     this.db.close();
   }
+}
+
+/**
+ * @param {Record<string, unknown>} row
+ * @returns {RatingRecord}
+ */
+function mapRating(row) {
+  return {
+    id: Number(row.id),
+    beer_id: Number(row.beer_id),
+    rating: Number(row.rating),
+    comments: row.comments ?? null,
+    user_email: String(row.user_email),
+    created_at: String(row.created_at),
+  };
 }
 
 /**

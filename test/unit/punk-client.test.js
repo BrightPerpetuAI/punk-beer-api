@@ -78,18 +78,21 @@ describe('PunkClient', () => {
     expect(await client.getBeerById(12)).to.equal(null);
   });
 
-  it('maps a Punk regex failure on search to 400', async () => {
+  it('filters metacharacter searches locally instead of sending them to Punk', async () => {
     const fetchImpl = sinon.stub().resolves(
-      jsonResponse(500, { error: 'Internal Server Error', message: 'bad escape (end of pattern) at position 6' }),
+      jsonResponse(200, [
+        { id: 1, name: 'Punk IPA' },
+        { id: 2, name: 'This. Is. Lager.' },
+        { id: 3, name: 'Tokyo*' },
+      ]),
     );
-    try {
-      await clientWith(fetchImpl).listBeers({ page: 1, beerName: '\\' });
-      expect.fail('expected listBeers to throw');
-    } catch (error) {
-      expect(error.status).to.equal(400);
-      expect(error.code).to.equal('VALIDATION_ERROR');
-      expect(error.message).to.match(/cannot process/);
-    }
+    const beers = await clientWith(fetchImpl).searchAllBeers('.');
+
+    expect(beers.map((beer) => beer.id)).to.deep.equal([2]);
+    expect(String(fetchImpl.firstCall.args[0])).to.equal(
+      'https://punkapi.dev/api/v3/beers?page=1&per_page=80',
+    );
+    expect(String(fetchImpl.firstCall.args[0])).to.not.include('beer_name');
   });
 
   it('maps Punk 5xx responses to 502', async () => {

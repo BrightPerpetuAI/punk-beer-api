@@ -222,6 +222,9 @@ describe('ratings edge cases', () => {
         beer_id: 1,
         count: 0,
         average: null,
+        limit: 20,
+        offset: 0,
+        next_offset: null,
         ratings: [],
       });
     });
@@ -235,7 +238,7 @@ describe('ratings edge cases', () => {
       const res = await request(app).get('/api/beers/1/ratings').set('x-user', VALID_USER);
       expect(res.body.count).to.equal(3);
       expect(res.body.average).to.equal(4.33);
-      expect(res.body.ratings.map((item) => item.rating)).to.deep.equal([5, 4, 4]);
+      expect(res.body.ratings.map((item) => item.rating)).to.deep.equal([4, 4, 5]);
     });
   });
 });

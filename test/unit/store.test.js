@@ -23,6 +23,12 @@ describe('SqliteStore', () => {
     expect(second.listRatings(1)).to.have.length(1);
     expect(second.db.prepare('PRAGMA journal_mode').get().journal_mode).to.equal('wal');
     expect(second.db.prepare('PRAGMA busy_timeout').get().timeout).to.equal(5000);
+    const indexes = second.db
+      .prepare(`SELECT name FROM sqlite_master WHERE type = 'index'`)
+      .all()
+      .map((row) => row.name);
+    expect(indexes).to.include('idx_ratings_beer_created_id');
+    expect(indexes).to.include('idx_request_logs_timestamp');
     second.close();
     fs.rmSync(dir, { recursive: true, force: true });
   });

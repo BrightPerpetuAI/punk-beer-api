@@ -43,6 +43,7 @@ export function jsonResponse(status, body) {
  * @param {object} [options.cache]
  * @param {number} [options.cacheTtlMs]
  * @param {object} [options.config]
+ * @param {object} [options.rateLimiter]
  */
 export function createTestContext(options = {}) {
   const config =
@@ -52,6 +53,8 @@ export function createTestContext(options = {}) {
       DATABASE_PATH: ':memory:',
       CACHE_TTL_SECONDS: '600',
       SERVE_CLIENT: 'false',
+      RATE_LIMIT_MAX: '0',
+      LOG_RETENTION_DAYS: '0',
     });
   const store = options.store ?? createStore(':memory:');
   const cache = options.cache ?? createCache({ ttlMs: options.cacheTtlMs ?? config.cacheTtlMs });
@@ -66,6 +69,7 @@ export function createTestContext(options = {}) {
     cache,
     punkClient,
     beerService,
+    rateLimiter: options.rateLimiter,
     logger: { error() {} },
   });
 

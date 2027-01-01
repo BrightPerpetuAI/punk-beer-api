@@ -10,6 +10,19 @@ describe('loadConfig', () => {
     expect(config.punkApiBaseUrl).to.equal('https://punkapi.dev/api/v3');
     expect(config.cacheTtlMs).to.equal(600_000);
     expect(config.serveClient).to.equal(true);
+    expect(config.logRetentionDays).to.equal(30);
+    expect(config.logCleanupIntervalMs).to.equal(3_600_000);
+    expect(config.rateLimitWindowMs).to.equal(60_000);
+    expect(config.rateLimitMax).to.equal(60);
+  });
+
+  it('allows log retention and rate limiting to be disabled with zero', () => {
+    const config = loadConfig({
+      LOG_RETENTION_DAYS: '0',
+      RATE_LIMIT_MAX: '0',
+    });
+    expect(config.logRetentionDays).to.equal(0);
+    expect(config.rateLimitMax).to.equal(0);
   });
 
   it('keeps :memory: as a SQLite in-memory path', () => {

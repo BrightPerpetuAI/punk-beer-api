@@ -3,9 +3,11 @@
 `scripts/load-test.js` hits a running local API with autocannon. Start the server first:
 
 ```bash
-npm start
+RATE_LIMIT_MAX=0 npm start
 node scripts/load-test.js
 ```
+
+The API rate-limits each `x-user` (default 60 requests per minute). Disable that limit for a load run, otherwise cache-hit, write, and soak scenarios will turn into 429s.
 
 Optional env:
 

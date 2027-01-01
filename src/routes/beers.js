@@ -2,12 +2,13 @@ import { Router } from 'express';
 import {
   parseBeerId,
   parseRatingBody,
+  parseRatingsPage,
   parseSearchName,
   requireJsonContentType,
 } from '../validation/beers.js';
 
 /**
- * @param {{ beerService: import('../services/beer-service.js').BeerService, store: { insertRating: Function, listRatings: Function } }} deps
+ * @param {{ beerService: import('../services/beer-service.js').BeerService, store: { insertRating: Function, listRatingsPage: Function, getRatingStats: Function } }} deps
  */
 export function createBeersRouter({ beerService, store }) {
   const router = Router();
@@ -30,20 +31,26 @@ export function createBeersRouter({ beerService, store }) {
   router.get('/:id/ratings', async (req, res, next) => {
     try {
       const beerId = parseBeerId(req.params.id);
+      const { limit, offset } = parseRatingsPage(req.query);
       const existence = await beerService.ensureBeerExists(beerId);
       res.set('X-Cache', existence.cacheHit ? 'HIT' : 'MISS');
 
-      const ratings = store.listRatings(beerId);
-      const count = ratings.length;
-      const average =
-        count === 0
-          ? null
-          : Math.round((ratings.reduce((sum, item) => sum + item.rating, 0) / count) * 100) / 100;
+      const { count, average } = store.getRatingStats(beerId);
+      const ratings = store.listRatingsPage(beerId, { limit, offset });
+      const nextOffset = offset + ratings.length < count ? offset + limit : null;
+
+      if (nextOffset !== null) {
+        const next = `/api/beers/${beerId}/ratings?limit=${limit}&offset=${nextOffset}`;
+        res.set('Link', `<${next}>; rel="next"`);
+      }
 
       res.status(200).json({
         beer_id: beerId,
         count,
         average,
+        limit,
+        offset,
+        next_offset: nextOffset,
         ratings,
       });
     } catch (error) {

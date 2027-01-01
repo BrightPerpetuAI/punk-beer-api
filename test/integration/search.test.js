@@ -71,6 +71,20 @@ describe('GET /api/beers edge cases', () => {
     expect(res.body).to.deep.equal({ query: 'zzzznotabeer', count: 0, beers: [] });
   });
 
+  it('caches a literal metacharacter search under the normalized user term', async () => {
+    const punkClient = {
+      searchAllBeers: sinon.stub().resolves([sampleBeer({ id: 2, name: 'This. Is. Lager.' })]),
+      getBeerById: sinon.stub(),
+    };
+    const { app } = createTestContext({ punkClient });
+
+    await request(app).get('/api/beers').query({ name: '.' }).set('x-user', VALID_USER);
+    const second = await request(app).get('/api/beers').query({ name: ' . ' }).set('x-user', VALID_USER);
+
+    expect(second.headers['x-cache']).to.equal('HIT');
+    expect(punkClient.searchAllBeers.calledOnceWith('.')).to.equal(true);
+  });
+
   it('shares a cache key across case and surrounding whitespace', async () => {
     const punkClient = {
       searchAllBeers: sinon.stub().resolves([sampleBeer()]),
@@ -220,19 +234,31 @@ describe('GET /api/beers with a stubbed Punk HTTP client', () => {
     expect(first.body.error.code).to.equal('SERVICE_UNAVAILABLE');
   });
 
-  it('maps a Punk regex failure to 400 with a clear message', async () => {
+  it('matches a literal dot instead of treating it as a Punk wildcard', async () => {
     const fetchImpl = sinon.stub().resolves(
-      jsonResponse(500, {
-        error: 'Internal Server Error',
-        message: 'bad escape (end of pattern) at position 6',
-      }),
+      jsonResponse(200, [
+        sampleBeer({ id: 1, name: 'Punk IPA' }),
+        sampleBeer({ id: 2, name: 'This. Is. Lager.' }),
+        sampleBeer({ id: 3, name: 'Tokyo*' }),
+      ]),
     );
     const { app } = appWithFetch(fetchImpl);
 
+    const res = await request(app).get('/api/beers').query({ name: '.' }).set('x-user', VALID_USER);
+    expect(res.status).to.equal(200);
+    expect(res.body.query).to.equal('.');
+    expect(res.body.count).to.equal(1);
+    expect(res.body.beers[0].name).to.equal('This. Is. Lager.');
+    expect(String(fetchImpl.firstCall.args[0])).to.not.include('beer_name');
+  });
+
+  it('returns an empty list for a backslash instead of a Punk regex failure', async () => {
+    const fetchImpl = sinon.stub().resolves(jsonResponse(200, [sampleBeer({ id: 1, name: 'Punk IPA' })]));
+    const { app } = appWithFetch(fetchImpl);
+
     const res = await request(app).get('/api/beers').query({ name: '\\' }).set('x-user', VALID_USER);
-    expect(res.status).to.equal(400);
-    expect(res.body.error.code).to.equal('VALIDATION_ERROR');
-    expect(res.body.error.message).to.match(/cannot process/);
+    expect(res.status).to.equal(200);
+    expect(res.body).to.deep.equal({ query: '\\', count: 0, beers: [] });
   });
 
   it('maps a network error to 503', async () => {

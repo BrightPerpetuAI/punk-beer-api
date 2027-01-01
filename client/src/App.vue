@@ -28,14 +28,12 @@ const ratingValue = ref(0);
 const comments = ref('');
 const submitError = ref('');
 const submitting = ref(false);
+const loadingMore = ref(false);
+const loadMoreError = ref('');
 
-const VISIBLE_RATINGS = 20;
+const RATINGS_PAGE_SIZE = 20;
 const signedIn = computed(() => isValidUserEmail(email.value));
-const visibleRatings = computed(() => {
-  const ratings = ratingsPayload.value?.ratings || [];
-  const latest = ratings.length > VISIBLE_RATINGS ? ratings.slice(-VISIBLE_RATINGS) : ratings;
-  return [...latest].reverse();
-});
+const visibleRatings = computed(() => ratingsPayload.value?.ratings || []);
 
 onMounted(() => {
   const saved = localStorage.getItem(STORAGE_KEY) || '';
@@ -88,13 +86,15 @@ async function openBeer(beer) {
   comments.value = '';
   submitError.value = '';
   ratingsError.value = '';
+  loadMoreError.value = '';
   ratingsPayload.value = null;
   ratingsLoading.value = true;
 
   try {
-    ratingsPayload.value = await apiRequest(`/api/beers/${beer.id}/ratings`, {
-      user: email.value,
-    });
+    ratingsPayload.value = await apiRequest(
+      `/api/beers/${beer.id}/ratings?limit=${RATINGS_PAGE_SIZE}&offset=0`,
+      { user: email.value },
+    );
   } catch (error) {
     ratingsError.value = formatApiError(error);
   } finally {
@@ -121,13 +121,35 @@ async function submitRating() {
     });
     comments.value = '';
     ratingValue.value = 0;
-    ratingsPayload.value = await apiRequest(`/api/beers/${selectedBeer.value.id}/ratings`, {
-      user: email.value,
-    });
+    ratingsPayload.value = await apiRequest(
+      `/api/beers/${selectedBeer.value.id}/ratings?limit=${RATINGS_PAGE_SIZE}&offset=0`,
+      { user: email.value },
+    );
   } catch (error) {
     submitError.value = formatApiError(error);
   } finally {
     submitting.value = false;
+  }
+}
+
+async function loadMoreRatings() {
+  if (!selectedBeer.value || ratingsPayload.value?.next_offset == null || loadingMore.value) return;
+
+  loadingMore.value = true;
+  loadMoreError.value = '';
+  try {
+    const next = await apiRequest(
+      `/api/beers/${selectedBeer.value.id}/ratings?limit=${RATINGS_PAGE_SIZE}&offset=${ratingsPayload.value.next_offset}`,
+      { user: email.value },
+    );
+    ratingsPayload.value = {
+      ...next,
+      ratings: [...(ratingsPayload.value.ratings || []), ...(next.ratings || [])],
+    };
+  } catch (error) {
+    loadMoreError.value = formatApiError(error);
+  } finally {
+    loadingMore.value = false;
   }
 }
 </script>
@@ -236,7 +258,7 @@ async function submitRating() {
           </form>
 
           <p v-if="ratingsPayload.count > visibleRatings.length" class="hint">
-            Showing the latest {{ visibleRatings.length }} of {{ ratingsPayload.count }} ratings, newest first.
+            Showing {{ visibleRatings.length }} of {{ ratingsPayload.count }} ratings, newest first.
           </p>
           <ul v-if="visibleRatings.length" class="ratings-list">
             <li v-for="item in visibleRatings" :key="item.id">
@@ -246,6 +268,13 @@ async function submitRating() {
             </li>
           </ul>
           <p v-else class="empty">No ratings yet. Be the first.</p>
+          <p v-if="loadMoreError" class="error-text">{{ loadMoreError }}</p>
+          <Button
+            v-if="ratingsPayload.next_offset != null"
+            label="Load more"
+            :loading="loadingMore"
+            @click="loadMoreRatings"
+          />
         </template>
       </div>
     </Dialog>

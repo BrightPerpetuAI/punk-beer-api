@@ -39,6 +39,55 @@ export function parseBeerId(raw) {
   return id;
 }
 
+export const RATINGS_DEFAULT_LIMIT = 20;
+export const RATINGS_MAX_LIMIT = 100;
+
+/**
+ * @param {unknown} raw
+ * @param {string} field
+ * @param {{ min: number, max?: number, fallback: number }} bounds
+ * @returns {number}
+ */
+function parseNonNegativeInt(raw, field, { min, max, fallback }) {
+  if (raw === undefined) return fallback;
+  if (Array.isArray(raw) || typeof raw !== 'string' || !/^(0|[1-9]\d*)$/.test(raw)) {
+    throw new AppError(
+      400,
+      ErrorCodes.VALIDATION_ERROR,
+      `Query parameter "${field}" is invalid`,
+      [{ field, message: 'Must be a non-negative integer' }],
+    );
+  }
+
+  const value = Number(raw);
+  if (!Number.isSafeInteger(value) || value < min || (max !== undefined && value > max)) {
+    const message =
+      max === undefined ? `Must be an integer >= ${min}` : `Must be an integer from ${min} to ${max}`;
+    throw new AppError(400, ErrorCodes.VALIDATION_ERROR, `Query parameter "${field}" is invalid`, [
+      { field, message },
+    ]);
+  }
+  return value;
+}
+
+/**
+ * @param {Record<string, unknown>} query
+ * @returns {{ limit: number, offset: number }}
+ */
+export function parseRatingsPage(query = {}) {
+  return {
+    limit: parseNonNegativeInt(query.limit, 'limit', {
+      min: 1,
+      max: RATINGS_MAX_LIMIT,
+      fallback: RATINGS_DEFAULT_LIMIT,
+    }),
+    offset: parseNonNegativeInt(query.offset, 'offset', {
+      min: 0,
+      fallback: 0,
+    }),
+  };
+}
+
 /**
  * @param {unknown} queryName
  * @returns {string}
